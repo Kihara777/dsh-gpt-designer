@@ -1,0 +1,21 @@
+{
+  "name": "@kihara777/dsh-gpt-designer",
+  "version": "1.0.0",
+  "description": "DeepSeek Harness plugin: GPT designer for UI/UX design via OpenAI API after user approval — direct design tool plus a subagent delegation tool, workflow-friendly.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "repository": { "type": "git", "url": "https://github.com/Kihara777/dsh-gpt-designer.git" },
+  "homepage": "https://github.com/Kihara777/dsh-gpt-designer#readme",
+  "keywords": ["deepseek-harness", "dsh-plugin", "gpt", "design", "ui", "ux"],
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["lib/", "skills/", "docs/", "cordis.patch.yml", "README.md", "LICENSE", "icon.svg"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=24" }
+}

@@ -1,0 +1,4 @@
+# dsh-gpt-designer bundle patch —— 装到 profile 时由 DSH 把它作为一层补丁应用。
+- insert:
+    - id: gpt-designer
+      name: './lib/index.js'

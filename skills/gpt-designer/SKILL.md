@@ -5,9 +5,22 @@
 
 ## 工具怎么选
 
-- `gpt_designer_models` —— 实时拉 OpenAI 模型列表（按 created 新→旧，带擅长说明）。主 session 先用它初筛，把选出的 id 当作 `candidates` 传下去。
+- `gpt_designer_models` —— 实时拉 OpenAI 模型列表，按「推荐（当前代 / 官方推荐）」「过时（旧代）」「不适用于本任务（live / healthcare / 滚动别名 / 日期快照）」「未登记」分组，每行带定位与价格（USD / 每百万 token 或按分钟；来源 OpenAI 官方定价页，2026-12-28 查得）。
 - `gpt_design` —— 直连 OpenAI 做一次性 UI/UX 设计：给 `prompt` 设计简报 + `files`（截图/文本/代码），返回设计判断、具体方案、下一步。默认模型 `gpt-6.3-astra`。
 - `gpt_design_delegate` —— 先征得用户同意，再起一个 DSH 子代理（openai provider）做多步设计任务（看多张截图、迭代方案、写文件）。子代理继承本预设，可用 `gpt_design`、`read_image`、读写/`bash` 等。
+
+## 模型初筛与折叠（调用 gpt_design / gpt_design_delegate 之前）
+
+1. 先调用 `gpt_designer_models` 拿实时列表（分组输出）。
+2. **先折叠、再传**：按本次设计任务折叠掉
+   - 「过时（旧代）」（如 `gpt-6.2-astra`、`gpt-6.1-sol`、`gpt-5.6-sol` 等旧代 / 5.x）；
+   - 「不适用于本任务」：`*-live-*`（实时语音/视频，按分钟计价，不用于文本设计）、`*-healthcare`（仅面向符合资格的医疗客户，Responses API）、`chat-latest`（滚动别名，版本会漂移）、带日期的快照（`*-2026-*`，与无日期版重复）；
+   - 「未登记」的模型（定位与价格未核实，不要猜）。
+3. 只把合适的 **1–3 个 id** 作为 `candidates` 传给 `gpt_design` / `gpt_design_delegate`（`candidates` = 主 session 已折叠过时或不能满足本次需求模型后的候选；别把所有模型都塞给用户）。
+4. 确认框的每个选项说明已含「特色/定位 + 价格（过时/不适用模型另有标注）」，对模型一无所知的用户也能选；未传 `candidates` 且未指定 `model` 时，确认框默认只列当前代推荐（过时模型自动折叠）。
+5. 显式传入的 `candidates` 或 `model` 里若包含过时 / 不适用模型，选项会保留并在说明里标注「【过时·不推荐】」/「【不适用于本任务】」（不静默丢掉显式请求）。
+
+价格说明：价格来自 OpenAI 官方定价页（2026-12-28 查得）；未登记的价格以 OpenAI 官方价目为准，不要在回复里编造价格。插件配置 `modelPricing` 可覆盖价格表。
 
 ## 工作流 + 子代理用法
 
@@ -16,7 +29,7 @@
 
 ## 同意、费用与隐私
 
-- 主代理调用 `gpt_design` / `gpt_design_delegate` 时会弹确认框：列出将发送给 OpenAI 的文件、模型选项以及「不调用 GPT 设计师」。
+- 主代理调用 `gpt_design` / `gpt_design_delegate` 时会弹确认框：列出将发送给 OpenAI 的文件、模型选项（每个选项的说明含特色与花销）、「由智能体自行选择」以及「不调用 GPT 设计师」。
 - 用户**自己写回答**（没选选项）时工具返回「还不是同意」+ 原话：按它返回的提示，主 session 先分析你的回答，要执行就重新调用并带 `confirmed: true`，再弹一次「确认执行」框；用户确认后才发送。
 - 用户选「不调用 GPT 设计师」/跳过/120 秒无人答：停止，不重试同一请求。
 - 这些文件会离开本机发送到 OpenAI，可能产生费用；只发完成任务所必需的文件。

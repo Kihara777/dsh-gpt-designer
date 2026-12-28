@@ -8,6 +8,7 @@
 - `gpt_designer_models` —— 实时拉 OpenAI 模型列表，按「推荐（当前代 / 官方推荐）」「过时（旧代）」「不适用于本任务（live / healthcare / 滚动别名 / 日期快照）」「未登记」分组，每行带定位与价格（USD / 每百万 token 或按分钟；来源 OpenAI 官方定价页，2026-12-28 查得）。
 - `gpt_design` —— 直连 OpenAI 做一次性 UI/UX 设计：给 `prompt` 设计简报 + `files`（截图/文本/代码），返回设计判断、具体方案、下一步。默认模型 `gpt-6.3-astra`。
 - `gpt_design_delegate` —— 先征得用户同意，再起一个 DSH 子代理（openai provider）做多步设计任务（看多张截图、迭代方案、写文件）。子代理继承本预设，可用 `gpt_design`、`read_image`、读写/`bash` 等。
+- `gpt_design_asset` —— 经同意后用 GPT 设计师生成 / 修改 **SVG 设计资产**（矢量图标、icon、线条简图、标志等），保存为 .svg 文件并返回路径与摘要（默认 `<cwd>/design-assets/<slug>-<时间>.svg`，可用 `output_path` 指定；默认不覆盖已有文件）。
 
 ## 模型初筛与折叠（调用 gpt_design / gpt_design_delegate 之前）
 

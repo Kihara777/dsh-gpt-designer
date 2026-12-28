@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveConfig } from '../lib/config.js';
@@ -55,9 +55,9 @@ function exec(agent = fakeAgent()) {
   return { agent, signal: new AbortController().signal };
 }
 
-test('registers the three tools only when enabled', () => {
+test('registers the four tools only when enabled', () => {
   const env = setup();
-  assert.deepEqual([...env.tools.keys()].sort(), ['gpt_design', 'gpt_design_delegate', 'gpt_designer_models']);
+  assert.deepEqual([...env.tools.keys()].sort(), ['gpt_design', 'gpt_design_asset', 'gpt_design_delegate', 'gpt_designer_models']);
 });
 
 test('gpt_designer_models groups live models by status, with prices and a folding instruction', async () => {
@@ -256,6 +256,53 @@ test('gpt_design_delegate spawns an openai subagent after consent', async () => 
     assert.equal(env.activations.length, 1);
     assert.equal(env.activations[0].agentOptions.provider, 'openai');
     assert.equal(env.activations[0].agentOptions.model, 'gpt-6.3-astra');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('gpt_design_asset 保存模型返回的 SVG 到指定路径并返回摘要', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gpt-asset-'));
+  try {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>';
+    const fetchImpl = makeFetcher([jsonResponse({ choices: [{ message: { content: '```svg\n' + svg + '\n```' } }] })]);
+    const env = setup({ fetchImpl, cwd: dir, answer: { answers: [{ id: 'gpt-designer-consent', selected: ['GPT-6.3 Astra'] }] } });
+    const out = await env.tools.get('gpt_design_asset').execute({ prompt: '一个喇叭图标', output_path: 'out/icon.svg' }, exec());
+    assert.match(out, /设计资产已生成/);
+    assert.match(out, /viewBox=0 0 24 24/);
+    assert.equal(env.asked.length, 1);
+    const saved = await readFile(join(dir, 'out', 'icon.svg'), 'utf8');
+    assert.equal(saved.trim(), svg);
+    const body = JSON.parse(fetchImpl.calls[0].options.body);
+    assert.match(body.messages[0].content, /SVG/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('gpt_design_asset 拒绝含脚本的 SVG 且不写文件', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gpt-asset-'));
+  try {
+    const bad = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><script>alert(1)</script></svg>';
+    const fetchImpl = makeFetcher([jsonResponse({ choices: [{ message: { content: bad } }] })]);
+    const env = setup({ fetchImpl, cwd: dir, answer: { answers: [{ id: 'gpt-designer-consent', selected: ['GPT-6.3 Astra'] }] } });
+    await assert.rejects(() => env.tools.get('gpt_design_asset').execute({ prompt: '图标', output_path: 'bad.svg' }, exec()), /未通过校验/);
+    await assert.rejects(() => readFile(join(dir, 'bad.svg'), 'utf8'), { code: 'ENOENT' });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('gpt_design_asset 不静默覆盖已存在的文件，同意前先报错', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gpt-asset-'));
+  try {
+    await writeFile(join(dir, 'exist.svg'), 'old', 'utf8');
+    const fetchImpl = makeFetcher([]);
+    const env = setup({ fetchImpl, cwd: dir, answer: { answers: [{ id: 'gpt-designer-consent', selected: ['GPT-6.3 Astra'] }] } });
+    await assert.rejects(() => env.tools.get('gpt_design_asset').execute({ prompt: '图标', output_path: 'exist.svg' }, exec()), /已存在/);
+    assert.equal(env.asked.length, 0);
+    assert.equal(await readFile(join(dir, 'exist.svg'), 'utf8'), 'old');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

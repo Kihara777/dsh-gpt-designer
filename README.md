@@ -7,6 +7,7 @@ DeepSeek Harness 的 UI/UX 设计插件「GPT 设计师」：经用户同意后�
 | `gpt_designer_models` | 实时拉 OpenAI 模型列表：按「推荐 / 过时 / 不适用于本任务 / 未登记」分组，带定位与价格，给主 session 初筛并折叠后传 `candidates` |
 | `gpt_design` | 直连 OpenAI chat/completions 做 UI/UX 设计（文本 + 截图/文件） |
 | `gpt_design_delegate` | 征得同意后起 DSH 子代理（openai provider）做多步设计任务 |
+| `gpt_design_asset` | 经同意后用 GPT 设计师生成 / 修改 SVG 设计资产（矢量图标、icon、线条简图、标志等），保存 .svg 到工作区并返回路径 |
 
 内置技能 `gpt-designer` 告诉主代理何时用、怎么用、先把模型折叠到 1–3 个候选、同意与隐私、结果评估。
 
@@ -46,3 +47,13 @@ npm test
 # 或
 node --test test/*.test.mjs
 ```
+
+
+## 设计资产（gpt_design_asset）
+
+- 用途：UI/UX 设计中或单独要求时，产出**矢量**设计资产（图标 / icon / 线条简图 / 标志），写成 `.svg` 文件。
+- 参数：`prompt`（设计简报：尺寸/viewBox/风格/颜色）、`files`（参考照片、现有 SVG、代码等）、`output_path`（可选，相对 cwd 或绝对；不以 .svg 结尾自动补）、`allow_overwrite`（默认 false，目标已存在时在同意前就报错，不静默覆盖）、`model` / `candidates` / `confirmed`（同意流程同 gpt_design）。
+- 默认保存：`<cwd>/design-assets/<slug>-<时间>.svg`（`assetDir` 可配置）。
+- 校验：必须能从回复里提取 `<svg>…</svg>`，根元素带 `xmlns="http://www.w3.org/2000/svg"` 与 viewBox；含 `<script>`、事件属性（`on*=`）、`javascript:`、`foreignObject`/`iframe`/`object`/`embed` 的会被拒绝且不写文件。
+- 返回：文件绝对路径、字节数、viewBox 摘要、模型解释（非 SVG 文字）。
+- 系统提示要求模型只输出 SVG 源码；颜色可用 currentColor，适配深浅主题。

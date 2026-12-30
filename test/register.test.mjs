@@ -11,6 +11,7 @@ function makeContext({ answer, fetchImpl, activation } = {}) {
   const tools = new Map();
   const asked = [];
   const activations = [];
+  const registeredSkills = [];
   const ctx = {
     tools: { register(tool) { tools.set(tool.name, tool); return () => {}; } },
     userQuestions: {
@@ -19,6 +20,13 @@ function makeContext({ answer, fetchImpl, activation } = {}) {
         if (typeof answer === 'function') return answer(request);
         if (answer !== undefined) return answer;
         return { answers: [] };
+      },
+    },
+    skills: {
+      registerProvider(create) {
+        if (typeof create !== 'function') throw new TypeError('create is not a function');
+        registeredSkills.push(create({ signal: new AbortController().signal, invalidate() {} }));
+        return () => {};
       },
     },
     credentials: { async resolve(ref) { return { value: `key-for-${ref}`, source: 'test' }; } },
@@ -36,7 +44,7 @@ function makeContext({ answer, fetchImpl, activation } = {}) {
     },
     cwd: '/tmp',
   };
-  return { ctx, tools, asked, activations };
+  return { ctx, tools, asked, activations, registeredSkills };
 }
 
 function setup({ answer, fetchImpl, activation, cwd, config = {} } = {}) {
@@ -47,6 +55,7 @@ function setup({ answer, fetchImpl, activation, cwd, config = {} } = {}) {
     credentialRef: (x) => x,
     fetchImpl,
     sleep: async () => {},
+    skillProvider: { name: 'gpt-designer', list: async () => [], get: async () => ({}) },
   });
   return env;
 }
@@ -306,4 +315,10 @@ test('gpt_design_asset 不静默覆盖已存在的文件，同意前先报错', 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('skill provider is registered as a factory (DSH registerProvider(create))', () => {
+  const env = setup();
+  assert.equal(env.registeredSkills.length, 1);
+  assert.equal(env.registeredSkills[0].name, 'gpt-designer');
 });
